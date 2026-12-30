@@ -68,9 +68,7 @@ class _HomePageState extends State<HomePage> {
         title: const Text('FRUTEM', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1.2)),
         leading: IconButton(
           icon: const Icon(Icons.menu_rounded),
-          onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('سيتم إضافة القائمة في التحديث القادم')),
-          ),
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminDashboardPage())),
         ),
         actions: [
           IconButton(
@@ -213,6 +211,104 @@ class _StepCard extends StatelessWidget {
       Text(number, style: const TextStyle(color: gold, fontSize: 17, fontWeight: FontWeight.bold)),
       Text(title, textAlign: TextAlign.center, style: const TextStyle(color: ink, fontSize: 11, fontWeight: FontWeight.w600)),
     ]),
+  );
+}
+
+
+class AdminDashboardPage extends StatelessWidget {
+  const AdminDashboardPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('لوحة إدارة FRUTEM')),
+      body: ListView(
+        padding: const EdgeInsets.all(18),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: forest,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('مرحبًا بك في إدارة المبادرة', style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold)),
+                SizedBox(height: 7),
+                Text('نظرة عامة على طلبات جمع نواة التمر', style: TextStyle(color: Colors.white70)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          const Row(children: [
+            Expanded(child: _AdminStat(title: 'الطلبات الجديدة', value: '—', icon: Icons.inbox_outlined)),
+            SizedBox(width: 10),
+            Expanded(child: _AdminStat(title: 'قيد الاستلام', value: '—', icon: Icons.local_shipping_outlined)),
+          ]),
+          const SizedBox(height: 10),
+          const Row(children: [
+            Expanded(child: _AdminStat(title: 'إجمالي الكمية', value: '— كجم', icon: Icons.scale_outlined)),
+            SizedBox(width: 10),
+            Expanded(child: _AdminStat(title: 'الشاحنات', value: '—', icon: Icons.fire_truck_outlined)),
+          ]),
+          const SizedBox(height: 20),
+          const Text('إدارة الطلبات', style: TextStyle(color: ink, fontSize: 19, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 10),
+          const _AdminAction(icon: Icons.assignment_outlined, title: 'قائمة طلبات الاستلام', subtitle: 'عرض الطلبات وفرزها حسب الحالة'),
+          const _AdminAction(icon: Icons.local_shipping_outlined, title: 'إدارة الشاحنات', subtitle: 'تعيين الشاحنات ومواعيد الاستلام'),
+          const _AdminAction(icon: Icons.analytics_outlined, title: 'التقارير والإحصائيات', subtitle: 'متابعة الكميات والمشاركين'),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: const Color(0xFFFFF2D8), borderRadius: BorderRadius.circular(14)),
+            child: const Text(
+              'هذه واجهة تصميم أولية. الأرقام والعمليات غير متصلة بقاعدة بيانات بعد. قبل إطلاق الإدارة يجب إضافة تسجيل دخول آمن وصلاحيات خاصة.',
+              style: TextStyle(color: Color(0xFF76551A), height: 1.5, fontSize: 12),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AdminStat extends StatelessWidget {
+  final String title, value;
+  final IconData icon;
+  const _AdminStat({required this.title, required this.value, required this.icon});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Icon(icon, color: forest, size: 24),
+      const SizedBox(height: 10),
+      Text(value, style: const TextStyle(color: forest, fontSize: 20, fontWeight: FontWeight.bold)),
+      const SizedBox(height: 4),
+      Text(title, style: const TextStyle(color: Colors.black54, fontSize: 12)),
+    ]),
+  );
+}
+
+class _AdminAction extends StatelessWidget {
+  final IconData icon;
+  final String title, subtitle;
+  const _AdminAction({required this.icon, required this.title, required this.subtitle});
+
+  @override
+  Widget build(BuildContext context) => Card(
+    elevation: 0,
+    color: Colors.white,
+    margin: const EdgeInsets.only(bottom: 9),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+    child: ListTile(
+      leading: Icon(icon, color: forest),
+      title: Text(title, style: const TextStyle(color: ink, fontWeight: FontWeight.bold)),
+      subtitle: Text(subtitle),
+      trailing: const Icon(Icons.chevron_left_rounded),
+    ),
   );
 }
 
