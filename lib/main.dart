@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'core/supabase_config.dart';
 import 'data/collection_request_repository.dart';
@@ -23,6 +24,9 @@ class FrutemApp extends StatelessWidget {
     return MaterialApp(
       title: 'FRUTEM',
       debugShowCheckedModeBanner: false,
+      locale: const Locale('ar', 'SA'),
+      supportedLocales: const [Locale('ar', 'SA'), Locale('en', 'US')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: ThemeData(
         useMaterial3: true,
         fontFamily: 'Arial',
