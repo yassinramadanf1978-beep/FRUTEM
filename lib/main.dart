@@ -28,6 +28,16 @@ String formatArabicDateTime(BuildContext context, dynamic value) {
   return '$date، الساعة $time';
 }
 
+String normalizeArabicDigits(String value) {
+  const arabic = '٠١٢٣٤٥٦٧٨٩';
+  const persian = '۰۱۲۳۴۵۶۷۸۹';
+  var result = value.trim();
+  for (var i = 0; i < 10; i++) {
+    result = result.replaceAll(arabic[i], '$i').replaceAll(persian[i], '$i');
+  }
+  return result.replaceAll('٫', '.').replaceAll(',', '.');
+}
+
 String friendlyError(Object error) {
   final message = error.toString().toLowerCase();
   if (message.contains('socketexception') || message.contains('failed host lookup') || message.contains('network')) {
@@ -573,10 +583,10 @@ class _RequestFormPageState extends State<RequestFormPage> {
             final id = await CollectionRequestRepository().createRequest(
               requesterType: type == 'مصنع تمور' ? 'factory' : 'individual',
               requesterName: name.text,
-              phone: phone.text,
+              phone: normalizeArabicDigits(phone.text),
               city: city.text,
               address: address.text,
-              quantityKg: double.parse(quantity.text.trim()),
+              quantityKg: double.parse(normalizeArabicDigits(quantity.text)),
             );
             if (!mounted) return;
             showDialog(context: context, builder: (_) => AlertDialog(
@@ -598,7 +608,24 @@ class _RequestFormPageState extends State<RequestFormPage> {
   ]);
   Widget _field(TextEditingController c, String label, IconData icon, {TextInputType keyboard = TextInputType.text}) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
-    child: TextFormField(controller: c, keyboardType: keyboard, decoration: InputDecoration(labelText: label, prefixIcon: Icon(icon, color: forest)), validator: (v) { if (v == null || v.trim().isEmpty) return 'هذا الحقل مطلوب'; if (c == quantity && (double.tryParse(v.trim()) == null || double.parse(v.trim()) <= 0)) return 'أدخل كمية صحيحة أكبر من صفر'; return null; }),
+    child: TextFormField(
+      controller: c,
+      keyboardType: c == quantity ? const TextInputType.numberWithOptions(decimal: true) : keyboard,
+      textDirection: c == phone ? TextDirection.ltr : TextDirection.rtl,
+      decoration: InputDecoration(labelText: label, prefixIcon: Icon(icon, color: forest)),
+      validator: (v) {
+        if (v == null || v.trim().isEmpty) return 'هذا الحقل مطلوب';
+        if (c == quantity) {
+          final amount = double.tryParse(normalizeArabicDigits(v));
+          if (amount == null || !amount.isFinite || amount <= 0) return 'أدخل كمية صحيحة أكبر من صفر';
+        }
+        if (c == phone) {
+          final digits = normalizeArabicDigits(v).replaceAll(RegExp(r'[^0-9]'), '');
+          if (digits.length < 9 || digits.length > 15) return 'تحقّق من رقم الجوال وأدخله بشكل صحيح';
+        }
+        return null;
+      },
+    ),
   );
 }
 
