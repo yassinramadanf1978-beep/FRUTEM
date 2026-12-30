@@ -57,10 +57,11 @@ class CollectionRequestRepository {
     return List<Map<String, dynamic>>.from(rows);
   }
 
-  Future<void> updateRequest(String id, {String? status, String? truckId}) async {
+  Future<void> updateRequest(String id, {String? status, String? truckId, DateTime? scheduledAt}) async {
     final changes = <String, dynamic>{};
     if (status != null) changes['status'] = status;
     if (truckId != null) changes['truck_id'] = truckId;
+    if (scheduledAt != null) changes['scheduled_at'] = scheduledAt.toUtc().toIso8601String();
     if (changes.isEmpty) return;
     changes['updated_at'] = DateTime.now().toUtc().toIso8601String();
     await FrutemBackend.client.from('collection_requests').update(changes).eq('id', id);
