@@ -556,15 +556,29 @@ class _AccountPageState extends State<AccountPage> {
         final result = await client.auth.signUp(email: email.text.trim(), password: password.text);
         final user = result.user;
         if (user != null && result.session != null) {
-          await client.from('profiles').insert({
-            'id': user.id, 'full_name': fullName.text.trim(),
-            'phone': phone.text.trim(), 'role': 'customer'
-          });
+          final existing = await client.from('profiles').select('id').eq('id', user.id).maybeSingle();
+          if (existing == null) {
+            await client.from('profiles').insert({
+              'id': user.id, 'full_name': fullName.text.trim(),
+              'phone': phone.text.trim(), 'role': 'customer'
+            });
+          }
         }
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result.session == null ? 'تحقق من بريدك الإلكتروني لإكمال التسجيل.' : 'تم إنشاء الحساب.')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result.session == null ? 'تم إنشاء الحساب. تحقق من بريدك الإلكتروني، ثم سجّل الدخول.' : 'تم إنشاء الحساب بنجاح.')));
       } else {
-        await client.auth.signInWithPassword(email: email.text.trim(), password: password.text);
+        final authResult = await client.auth.signInWithPassword(email: email.text.trim(), password: password.text);
+        final user = authResult.user;
+        if (user != null) {
+          final existing = await client.from('profiles').select('id').eq('id', user.id).maybeSingle();
+          if (existing == null) {
+            await client.from('profiles').insert({
+              'id': user.id,
+              'full_name': email.text.trim().split('@').first,
+              'role': 'customer',
+            });
+          }
+        }
         if (!mounted) return;
         final admin = await CollectionRequestRepository().isAdmin();
         if (!mounted) return;
