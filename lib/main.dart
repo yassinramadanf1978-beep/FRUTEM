@@ -316,6 +316,35 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     }
   }
 
+  Future<void> scheduleRequest(String id) async {
+    final now = DateTime.now();
+    final day = await showDatePicker(
+      context: context,
+      initialDate: now,
+      firstDate: DateTime(now.year, now.month, now.day),
+      lastDate: DateTime(now.year + 1),
+      helpText: 'اختر يوم الاستلام',
+      confirmText: 'التالي',
+      cancelText: 'إلغاء',
+    );
+    if (day == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(now.add(const Duration(hours: 1))),
+      helpText: 'اختر وقت الاستلام',
+      cancelText: 'إلغاء',
+      confirmText: 'حفظ الموعد',
+    );
+    if (time == null || !mounted) return;
+    final scheduledAt = DateTime(day.year, day.month, day.day, time.hour, time.minute);
+    try {
+      await repository.updateRequest(id, status: 'scheduled', scheduledAt: scheduledAt);
+      await load();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر حفظ موعد الاستلام: $e')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -375,6 +404,17 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                     ],
                     onChanged: (v) { if (v != null && v != currentStatus) changeStatus(id, v); },
                   ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: () => scheduleRequest(id),
+                    icon: const Icon(Icons.calendar_month_outlined),
+                    label: Text(r['scheduled_at'] == null ? 'تحديد موعد الاستلام' : 'تعديل موعد الاستلام'),
+                  ),
+                  if (r['scheduled_at'] != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text('الموعد الحالي: ${DateTime.tryParse(r['scheduled_at'].toString())?.toLocal() ?? r['scheduled_at']}'),
+                    ),
                   const SizedBox(height: 8),
                   if (trucks.isEmpty) const Text('أضف شاحنة لتتمكن من تعيينها لهذا الطلب.')
                   else DropdownButtonFormField<String>(
