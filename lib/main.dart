@@ -588,6 +588,31 @@ class _AccountPageState extends State<AccountPage> {
     super.dispose();
   }
 
+  Future<void> resetPassword() async {
+    if (!FrutemBackend.isConfigured) return;
+    if (email.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اكتب بريدك الإلكتروني أولًا.')));
+      return;
+    }
+    try {
+      await FrutemBackend.client.auth.resetPasswordForEmail(email.text.trim());
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم إرسال رابط استعادة كلمة المرور إلى بريدك إذا كان مسجلًا.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر إرسال رابط الاستعادة: $e')));
+    }
+  }
+
+  Future<void> signOut() async {
+    try {
+      await FrutemBackend.client.auth.signOut();
+      if (!mounted) return;
+      setState(() { createMode = false; });
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تسجيل الخروج.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر تسجيل الخروج: $e')));
+    }
+  }
+
   Future<void> submit() async {
     if (!FrutemBackend.isConfigured) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('قاعدة البيانات غير مُعدّة بعد.')));
@@ -653,6 +678,22 @@ class _AccountPageState extends State<AccountPage> {
       const SizedBox(height: 8),
       Text(createMode ? 'أنشئ حسابًا لتسجيل طلبات الاستلام ومتابعتها.' : 'سجّل الدخول لمتابعة طلباتك.', style: const TextStyle(color: Colors.black54)),
       const SizedBox(height: 20),
+      if (FrutemBackend.isConfigured && FrutemBackend.client.auth.currentUser != null) ...[
+        Card(
+          color: Colors.white,
+          child: ListTile(
+            leading: const Icon(Icons.verified_user_outlined, color: forest),
+            title: const Text('أنت مسجّل الدخول'),
+            subtitle: Text(FrutemBackend.client.auth.currentUser?.email ?? ''),
+            trailing: IconButton(
+              tooltip: 'تسجيل الخروج',
+              onPressed: busy ? null : signOut,
+              icon: const Icon(Icons.logout_rounded, color: forest),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+      ],
       if (createMode) ...[
         TextField(controller: fullName, decoration: const InputDecoration(labelText: 'الاسم الكامل')),
         const SizedBox(height: 12),
@@ -664,6 +705,8 @@ class _AccountPageState extends State<AccountPage> {
       TextField(controller: password, obscureText: true, decoration: const InputDecoration(labelText: 'كلمة المرور')),
       const SizedBox(height: 18),
       FilledButton(onPressed: busy ? null : submit, style: FilledButton.styleFrom(backgroundColor: forest, padding: const EdgeInsets.all(16)), child: Text(busy ? 'جارٍ التنفيذ...' : (createMode ? 'إنشاء حساب' : 'تسجيل الدخول'))),
+      if (!createMode)
+        TextButton(onPressed: resetPassword, child: const Text('نسيت كلمة المرور؟')),
       TextButton(onPressed: () => setState(() => createMode = !createMode), child: Text(createMode ? 'لديك حساب؟ تسجيل الدخول' : 'ليس لديك حساب؟ أنشئ حسابًا')),
     ]),
   );
