@@ -221,60 +221,179 @@ class _StepCard extends StatelessWidget {
 }
 
 
-class AdminDashboardPage extends StatelessWidget {
+class AdminDashboardPage extends StatefulWidget {
   const AdminDashboardPage({super.key});
+  @override
+  State<AdminDashboardPage> createState() => _AdminDashboardPageState();
+}
+
+class _AdminDashboardPageState extends State<AdminDashboardPage> {
+  final repository = CollectionRequestRepository();
+  bool loading = true;
+  bool allowed = false;
+  String? error;
+  List<Map<String, dynamic>> requests = [];
+  List<Map<String, dynamic>> trucks = [];
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    setState(() { loading = true; error = null; });
+    try {
+      final admin = await repository.isAdmin();
+      if (!admin) {
+        if (mounted) setState(() { allowed = false; loading = false; });
+        return;
+      }
+      final results = await Future.wait([repository.getAllRequests(), repository.getTrucks()]);
+      if (!mounted) return;
+      setState(() {
+        allowed = true;
+        requests = results[0];
+        trucks = results[1];
+        loading = false;
+      });
+    } catch (e) {
+      if (mounted) setState(() { error = e.toString(); loading = false; });
+    }
+  }
+
+  String statusLabel(String value) => {
+    'new': 'جديد', 'approved': 'تمت الموافقة', 'scheduled': 'تم تحديد الموعد',
+    'truck_dispatched': 'الشاحنة في الطريق', 'collected': 'تم الاستلام',
+    'cancelled': 'ملغي',
+  }[value] ?? value;
+
+  Future<void> addTruckDialog() async {
+    final label = TextEditingController();
+    final driver = TextEditingController();
+    final phone = TextEditingController();
+    final form = GlobalKey<FormState>();
+    final saved = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('إضافة شاحنة'),
+      content: Form(key: form, child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextFormField(controller: label, decoration: const InputDecoration(labelText: 'اسم أو رقم الشاحنة'), validator: (v) => v == null || v.trim().isEmpty ? 'هذا الحقل مطلوب' : null),
+        const SizedBox(height: 10),
+        TextField(controller: driver, decoration: const InputDecoration(labelText: 'اسم السائق')),
+        const SizedBox(height: 10),
+        TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'جوال السائق')),
+      ])),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+        FilledButton(onPressed: () { if (form.currentState!.validate()) Navigator.pop(ctx, true); }, child: const Text('حفظ')),
+      ],
+    ));
+    if (saved == true) {
+      try {
+        await repository.addTruck(label: label.text, driverName: driver.text, driverPhone: phone.text);
+        await load();
+      } catch (e) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذرت إضافة الشاحنة: $e')));
+      }
+    }
+    label.dispose(); driver.dispose(); phone.dispose();
+  }
+
+  Future<void> changeStatus(String id, String value) async {
+    try {
+      await repository.updateRequest(id, status: value);
+      await load();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر تحديث الحالة: $e')));
+    }
+  }
+
+  Future<void> assignTruck(String id, String truckId) async {
+    try {
+      await repository.updateRequest(id, truckId: truckId);
+      await load();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر تعيين الشاحنة: $e')));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('لوحة إدارة FRUTEM')),
-      body: ListView(
-        padding: const EdgeInsets.all(18),
-        children: [
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: forest,
-              borderRadius: BorderRadius.circular(20),
+      appBar: AppBar(title: const Text('لوحة إدارة FRUTEM'), actions: [
+        IconButton(onPressed: load, icon: const Icon(Icons.refresh_rounded)),
+        IconButton(onPressed: addTruckDialog, icon: const Icon(Icons.add_business_outlined)),
+      ]),
+      body: loading ? const Center(child: CircularProgressIndicator())
+        : !allowed ? const Center(child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Text('ليس لديك صلاحية الوصول إلى لوحة الإدارة.', textAlign: TextAlign.center, style: TextStyle(fontSize: 17)),
+          ))
+        : error != null ? Center(child: Text('تعذر تحميل البيانات: $error'))
+        : RefreshIndicator(onRefresh: load, child: ListView(padding: const EdgeInsets.all(16), children: [
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(color: forest, borderRadius: BorderRadius.circular(20)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('إدارة عمليات جمع نواة التمر', style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 12),
+                Text('إجمالي الطلبات: ${requests.length}', style: const TextStyle(color: Colors.white)),
+                Text('الشاحنات المسجلة: ${trucks.length}', style: const TextStyle(color: Colors.white70)),
+                Text('إجمالي الكمية: ${requests.fold<double>(0, (sum, r) => sum + ((r['quantity_kg'] as num?)?.toDouble() ?? 0)).toStringAsFixed(1)} كجم', style: const TextStyle(color: Colors.white70)),
+              ]),
             ),
-            child: const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('مرحبًا بك في إدارة المبادرة', style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold)),
-                SizedBox(height: 7),
-                Text('نظرة عامة على طلبات جمع نواة التمر', style: TextStyle(color: Colors.white70)),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          const Row(children: [
-            Expanded(child: _AdminStat(title: 'الطلبات الجديدة', value: '—', icon: Icons.inbox_outlined)),
-            SizedBox(width: 10),
-            Expanded(child: _AdminStat(title: 'قيد الاستلام', value: '—', icon: Icons.local_shipping_outlined)),
-          ]),
-          const SizedBox(height: 10),
-          const Row(children: [
-            Expanded(child: _AdminStat(title: 'إجمالي الكمية', value: '— كجم', icon: Icons.scale_outlined)),
-            SizedBox(width: 10),
-            Expanded(child: _AdminStat(title: 'الشاحنات', value: '—', icon: Icons.fire_truck_outlined)),
-          ]),
-          const SizedBox(height: 20),
-          const Text('إدارة الطلبات', style: TextStyle(color: ink, fontSize: 19, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 10),
-          const _AdminAction(icon: Icons.assignment_outlined, title: 'قائمة طلبات الاستلام', subtitle: 'عرض الطلبات وفرزها حسب الحالة'),
-          const _AdminAction(icon: Icons.local_shipping_outlined, title: 'إدارة الشاحنات', subtitle: 'تعيين الشاحنات ومواعيد الاستلام'),
-          const _AdminAction(icon: Icons.analytics_outlined, title: 'التقارير والإحصائيات', subtitle: 'متابعة الكميات والمشاركين'),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(color: const Color(0xFFFFF2D8), borderRadius: BorderRadius.circular(14)),
-            child: const Text(
-              'هذه واجهة تصميم أولية. الأرقام والعمليات غير متصلة بقاعدة بيانات بعد. قبل إطلاق الإدارة يجب إضافة تسجيل دخول آمن وصلاحيات خاصة.',
-              style: TextStyle(color: Color(0xFF76551A), height: 1.5, fontSize: 12),
-            ),
-          ),
-        ],
-      ),
+            const SizedBox(height: 18),
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              const Text('طلبات الاستلام', style: TextStyle(color: ink, fontSize: 19, fontWeight: FontWeight.bold)),
+              TextButton.icon(onPressed: addTruckDialog, icon: const Icon(Icons.local_shipping_outlined), label: const Text('إضافة شاحنة')),
+            ]),
+            if (requests.isEmpty) const Card(child: Padding(padding: EdgeInsets.all(18), child: Text('لا توجد طلبات حتى الآن.'))),
+            ...requests.map((r) {
+              final id = r['id'].toString();
+              final currentStatus = (r['status'] ?? 'new').toString();
+              final truckId = r['truck_id']?.toString();
+              return Card(
+                color: Colors.white,
+                margin: const EdgeInsets.only(bottom: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text((r['requester_name'] ?? 'بدون اسم').toString(), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: forest)),
+                  const SizedBox(height: 5),
+                  Text('${r['city'] ?? ''} — ${r['address'] ?? ''}'),
+                  Text('الجوال: ${r['phone'] ?? '—'}'),
+                  Text('الكمية: ${r['quantity_kg'] ?? 0} كجم'),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    value: ['new','approved','scheduled','truck_dispatched','collected','cancelled'].contains(currentStatus) ? currentStatus : 'new',
+                    decoration: const InputDecoration(labelText: 'حالة الطلب'),
+                    items: const [
+                      DropdownMenuItem(value: 'new', child: Text('جديد')),
+                      DropdownMenuItem(value: 'approved', child: Text('تمت الموافقة')),
+                      DropdownMenuItem(value: 'scheduled', child: Text('تم تحديد الموعد')),
+                      DropdownMenuItem(value: 'truck_dispatched', child: Text('الشاحنة في الطريق')),
+                      DropdownMenuItem(value: 'collected', child: Text('تم الاستلام')),
+                      DropdownMenuItem(value: 'cancelled', child: Text('ملغي')),
+                    ],
+                    onChanged: (v) { if (v != null && v != currentStatus) changeStatus(id, v); },
+                  ),
+                  const SizedBox(height: 8),
+                  if (trucks.isEmpty) const Text('أضف شاحنة لتتمكن من تعيينها لهذا الطلب.')
+                  else DropdownButtonFormField<String>(
+                    value: trucks.any((t) => t['id'].toString() == truckId) ? truckId : null,
+                    decoration: const InputDecoration(labelText: 'الشاحنة المكلّفة'),
+                    items: trucks.map((t) => DropdownMenuItem<String>(value: t['id'].toString(), child: Text(t['label'].toString()))).toList(),
+                    onChanged: (v) { if (v != null && v != truckId) assignTruck(id, v); },
+                  ),
+                ])),
+              );
+            }),
+            const SizedBox(height: 12),
+            const Text('الشاحنات المسجلة', style: TextStyle(color: ink, fontSize: 19, fontWeight: FontWeight.bold)),
+            ...trucks.map((t) => Card(child: ListTile(
+              leading: const Icon(Icons.local_shipping_outlined, color: forest),
+              title: Text(t['label'].toString()),
+              subtitle: Text('${t['driver_name'] ?? 'لم يحدد السائق'} — ${t['driver_phone'] ?? 'لا يوجد رقم'}'),
+            ))),
+          ])),
     );
   }
 }
@@ -447,8 +566,14 @@ class _AccountPageState extends State<AccountPage> {
       } else {
         await client.auth.signInWithPassword(email: email.text.trim(), password: password.text);
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تسجيل الدخول بنجاح.')));
-        Navigator.pop(context);
+        final admin = await CollectionRequestRepository().isAdmin();
+        if (!mounted) return;
+        if (admin) {
+          Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const AdminDashboardPage()));
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تسجيل الدخول بنجاح.')));
+          Navigator.pop(context);
+        }
       }
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر إكمال العملية: $e')));
