@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'core/supabase_config.dart';
+import 'data/collection_request_repository.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -73,7 +74,7 @@ class _HomePageState extends State<HomePage> {
         title: const Text('FRUTEM', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1.2)),
         leading: IconButton(
           icon: const Icon(Icons.menu_rounded),
-          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminDashboardPage())),
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountPage())),
         ),
         actions: [
           IconButton(
@@ -331,6 +332,7 @@ class _RequestFormPageState extends State<RequestFormPage> {
   final address = TextEditingController();
   final quantity = TextEditingController();
   String type = 'فرد';
+  bool submitting = false;
   @override
   void dispose() {
     name.dispose(); phone.dispose(); city.dispose(); address.dispose(); quantity.dispose();
@@ -358,13 +360,33 @@ class _RequestFormPageState extends State<RequestFormPage> {
       const SizedBox(height: 8),
       SizedBox(width: double.infinity, child: FilledButton.icon(
         style: FilledButton.styleFrom(backgroundColor: forest, padding: const EdgeInsets.symmetric(vertical: 17)),
-        onPressed: () {
-          if (formKey.currentState!.validate()) {
+        onPressed: submitting ? null : () async {
+          if (!formKey.currentState!.validate()) return;
+          if (!FrutemBackend.isConfigured) {
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('الخدمة لم تُفعّل بعد. يلزم إعداد قاعدة بيانات FRUTEM أولًا.')));
+            return;
+          }
+          setState(() => submitting = true);
+          try {
+            final id = await CollectionRequestRepository().createRequest(
+              requesterType: type == 'مصنع تمور' ? 'factory' : 'individual',
+              requesterName: name.text,
+              phone: phone.text,
+              city: city.text,
+              address: address.text,
+              quantityKg: double.parse(quantity.text.trim()),
+            );
+            if (!mounted) return;
             showDialog(context: context, builder: (_) => AlertDialog(
-              title: const Text('تم تجهيز الطلب'),
-              content: const Text('هذه نسخة أولية للواجهة. سيتم تفعيل إرسال الطلبات وحفظها بعد ربط قاعدة البيانات.'),
+              title: const Text('تم إرسال طلبك'),
+              content: Text('رقم الطلب: $id'),
               actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('حسنًا'))],
             ));
+          } catch (e) {
+            if (!mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر إرسال الطلب: $e')));
+          } finally {
+            if (mounted) setState(() => submitting = false);
           }
         },
         icon: const Icon(Icons.send_rounded),
@@ -374,7 +396,88 @@ class _RequestFormPageState extends State<RequestFormPage> {
   ]);
   Widget _field(TextEditingController c, String label, IconData icon, {TextInputType keyboard = TextInputType.text}) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
-    child: TextFormField(controller: c, keyboardType: keyboard, decoration: InputDecoration(labelText: label, prefixIcon: Icon(icon, color: forest)), validator: (v) => (v == null || v.trim().isEmpty) ? 'هذا الحقل مطلوب' : null),
+    child: TextFormField(controller: c, keyboardType: keyboard, decoration: InputDecoration(labelText: label, prefixIcon: Icon(icon, color: forest)), validator: (v) { if (v == null || v.trim().isEmpty) return 'هذا الحقل مطلوب'; if (c == quantity && (double.tryParse(v.trim()) == null || double.parse(v.trim()) <= 0)) return 'أدخل كمية صحيحة أكبر من صفر'; return null; }),
+  );
+}
+
+class AccountPage extends StatefulWidget {
+  const AccountPage({super.key});
+  @override
+  State<AccountPage> createState() => _AccountPageState();
+}
+
+class _AccountPageState extends State<AccountPage> {
+  final email = TextEditingController();
+  final password = TextEditingController();
+  final fullName = TextEditingController();
+  final phone = TextEditingController();
+  bool createMode = false;
+  bool busy = false;
+
+  @override
+  void dispose() {
+    email.dispose(); password.dispose(); fullName.dispose(); phone.dispose();
+    super.dispose();
+  }
+
+  Future<void> submit() async {
+    if (!FrutemBackend.isConfigured) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('قاعدة البيانات غير مُعدّة بعد.')));
+      return;
+    }
+    if (email.text.trim().isEmpty || password.text.length < 6 ||
+        (createMode && (fullName.text.trim().isEmpty || phone.text.trim().isEmpty))) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('أكمل البيانات، وكلمة المرور ٦ أحرف على الأقل.')));
+      return;
+    }
+    setState(() => busy = true);
+    try {
+      final client = FrutemBackend.client;
+      if (createMode) {
+        final result = await client.auth.signUp(email: email.text.trim(), password: password.text);
+        final user = result.user;
+        if (user != null && result.session != null) {
+          await client.from('profiles').insert({
+            'id': user.id, 'full_name': fullName.text.trim(),
+            'phone': phone.text.trim(), 'role': 'customer'
+          });
+        }
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result.session == null ? 'تحقق من بريدك الإلكتروني لإكمال التسجيل.' : 'تم إنشاء الحساب.')));
+      } else {
+        await client.auth.signInWithPassword(email: email.text.trim(), password: password.text);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تسجيل الدخول بنجاح.')));
+        Navigator.pop(context);
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر إكمال العملية: $e')));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('حساب FRUTEM')),
+    body: ListView(padding: const EdgeInsets.all(20), children: [
+      const Text('مرحبًا بك في FRUTEM', style: TextStyle(color: ink, fontSize: 22, fontWeight: FontWeight.bold)),
+      const SizedBox(height: 8),
+      Text(createMode ? 'أنشئ حسابًا لتسجيل طلبات الاستلام ومتابعتها.' : 'سجّل الدخول لمتابعة طلباتك.', style: const TextStyle(color: Colors.black54)),
+      const SizedBox(height: 20),
+      if (createMode) ...[
+        TextField(controller: fullName, decoration: const InputDecoration(labelText: 'الاسم الكامل')),
+        const SizedBox(height: 12),
+        TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'رقم الجوال')),
+        const SizedBox(height: 12),
+      ],
+      TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'البريد الإلكتروني')),
+      const SizedBox(height: 12),
+      TextField(controller: password, obscureText: true, decoration: const InputDecoration(labelText: 'كلمة المرور')),
+      const SizedBox(height: 18),
+      FilledButton(onPressed: busy ? null : submit, style: FilledButton.styleFrom(backgroundColor: forest, padding: const EdgeInsets.all(16)), child: Text(busy ? 'جارٍ التنفيذ...' : (createMode ? 'إنشاء حساب' : 'تسجيل الدخول'))),
+      TextButton(onPressed: () => setState(() => createMode = !createMode), child: Text(createMode ? 'لديك حساب؟ تسجيل الدخول' : 'ليس لديك حساب؟ أنشئ حسابًا')),
+    ]),
   );
 }
 
