@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 void main() => runApp(const FrutemApp());
 
@@ -114,7 +115,7 @@ class HomeContent extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: const [
-              Text('FRUTEM', style: TextStyle(color: gold, fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: 2)),
+              Row(children: [SvgPicture.asset('assets/images/frutem_logo.svg', width: 54, height: 54), const SizedBox(width: 12), const Text('FRUTEM', style: TextStyle(color: gold, fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: 2))]),
               SizedBox(height: 16),
               Text('نحوّل نواة التمر إلى فرصة جديدة', style: TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.bold, height: 1.5)),
               SizedBox(height: 8),
@@ -301,7 +302,7 @@ class AboutPage extends StatelessWidget {
     Container(
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(color: forest, borderRadius: BorderRadius.circular(22)),
-      child: const Text('FRUTEM', textAlign: TextAlign.center, style: TextStyle(color: gold, fontSize: 30, fontWeight: FontWeight.w900, letterSpacing: 2)),
+      child: Column(children: [SvgPicture.asset('assets/images/frutem_logo.svg', width: 116, height: 116), const SizedBox(height: 10), const Text('FRUTEM', textAlign: TextAlign.center, style: TextStyle(color: gold, fontSize: 30, fontWeight: FontWeight.w900, letterSpacing: 2))]),
     ),
     const SizedBox(height: 20),
     const Text('عن المبادرة', style: TextStyle(color: ink, fontSize: 22, fontWeight: FontWeight.bold)),
