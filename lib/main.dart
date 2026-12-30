@@ -485,6 +485,11 @@ class _RequestFormPageState extends State<RequestFormPage> {
             ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('الخدمة لم تُفعّل بعد. يلزم إعداد قاعدة بيانات FRUTEM أولًا.')));
             return;
           }
+          if (FrutemBackend.client.auth.currentUser == null) {
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('سجّل الدخول أولًا لإرسال طلب الاستلام.')));
+            await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountPage()));
+            return;
+          }
           setState(() => submitting = true);
           try {
             final id = await CollectionRequestRepository().createRequest(
