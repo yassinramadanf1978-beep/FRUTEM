@@ -16,6 +16,35 @@ const gold = Color(0xFFD8BE69);
 const cream = Color(0xFFF7F3E9);
 const ink = Color(0xFF18352A);
 
+String formatArabicDateTime(BuildContext context, dynamic value) {
+  final parsed = value is DateTime ? value : DateTime.tryParse(value?.toString() ?? '');
+  if (parsed == null) return 'لم يُحدَّد بعد';
+  final local = parsed.toLocal();
+  final date = MaterialLocalizations.of(context).formatMediumDate(local);
+  final time = MaterialLocalizations.of(context).formatTimeOfDay(
+    TimeOfDay.fromDateTime(local),
+    alwaysUse24HourFormat: true,
+  );
+  return '$date، الساعة $time';
+}
+
+String friendlyError(Object error) {
+  final message = error.toString().toLowerCase();
+  if (message.contains('socketexception') || message.contains('failed host lookup') || message.contains('network')) {
+    return 'تحقّق من اتصال الإنترنت ثم حاول مرة أخرى.';
+  }
+  if (message.contains('jwt') || message.contains('unauthorized') || message.contains('not authenticated')) {
+    return 'انتهت جلسة تسجيل الدخول. سجّل الدخول من جديد.';
+  }
+  if (message.contains('duplicate') || message.contains('already registered')) {
+    return 'هذه البيانات مسجّلة من قبل.';
+  }
+  if (message.contains('password')) {
+    return 'تعذّر التحقق من كلمة المرور. راجع البيانات وحاول مجددًا.';
+  }
+  return 'حدث خطأ غير متوقع. حاول مرة أخرى، وإذا استمرت المشكلة فتواصل مع الدعم.';
+}
+
 class FrutemApp extends StatelessWidget {
   const FrutemApp({super.key});
 
@@ -25,8 +54,13 @@ class FrutemApp extends StatelessWidget {
       title: 'FRUTEM',
       debugShowCheckedModeBanner: false,
       locale: const Locale('ar', 'SA'),
-      supportedLocales: const [Locale('ar', 'SA'), Locale('en', 'US')],
+      supportedLocales: const [Locale('ar', 'SA')],
+      localeResolutionCallback: (deviceLocale, supportedLocales) => const Locale('ar', 'SA'),
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      builder: (context, child) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: child ?? const SizedBox.shrink(),
+      ),
       theme: ThemeData(
         useMaterial3: true,
         fontFamily: 'Arial',
@@ -262,7 +296,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         loading = false;
       });
     } catch (e) {
-      if (mounted) setState(() { error = e.toString(); loading = false; });
+      if (mounted) setState(() { error = friendlyError(e); loading = false; });
     }
   }
 
@@ -296,7 +330,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         await repository.addTruck(label: label.text, driverName: driver.text, driverPhone: phone.text);
         await load();
       } catch (e) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذرت إضافة الشاحنة: $e')));
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذرت إضافة الشاحنة. ${friendlyError(e)}')));
       }
     }
     label.dispose(); driver.dispose(); phone.dispose();
@@ -307,7 +341,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       await repository.updateRequest(id, status: value);
       await load();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر تحديث الحالة: $e')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر تحديث الحالة. ${friendlyError(e)}')));
     }
   }
 
@@ -316,7 +350,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       await repository.updateRequest(id, truckId: truckId);
       await load();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر تعيين الشاحنة: $e')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر تعيين الشاحنة. ${friendlyError(e)}')));
     }
   }
 
@@ -345,7 +379,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       await repository.updateRequest(id, status: 'scheduled', scheduledAt: scheduledAt);
       await load();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر حفظ موعد الاستلام: $e')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر حفظ موعد الاستلام. ${friendlyError(e)}')));
     }
   }
 
@@ -361,7 +395,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             padding: EdgeInsets.all(24),
             child: Text('ليس لديك صلاحية الوصول إلى لوحة الإدارة.', textAlign: TextAlign.center, style: TextStyle(fontSize: 17)),
           ))
-        : error != null ? Center(child: Text('تعذر تحميل البيانات: $error'))
+        : error != null ? Center(child: Text('تعذر تحميل البيانات. $error'))
         : RefreshIndicator(onRefresh: load, child: ListView(padding: const EdgeInsets.all(16), children: [
             Container(
               padding: const EdgeInsets.all(18),
@@ -417,7 +451,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                   if (r['scheduled_at'] != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
-                      child: Text('الموعد الحالي: ${DateTime.tryParse(r['scheduled_at'].toString())?.toLocal() ?? r['scheduled_at']}'),
+                      child: Text('الموعد الحالي: ${formatArabicDateTime(context, r['scheduled_at'])}'),
                     ),
                   const SizedBox(height: 8),
                   if (trucks.isEmpty) const Text('أضف شاحنة لتتمكن من تعيينها لهذا الطلب.')
@@ -552,7 +586,7 @@ class _RequestFormPageState extends State<RequestFormPage> {
             ));
           } catch (e) {
             if (!mounted) return;
-            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر إرسال الطلب: $e')));
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر إرسال الطلب. ${friendlyError(e)}')));
           } finally {
             if (mounted) setState(() => submitting = false);
           }
@@ -598,7 +632,7 @@ class _AccountPageState extends State<AccountPage> {
       await FrutemBackend.client.auth.resetPasswordForEmail(email.text.trim());
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم إرسال رابط استعادة كلمة المرور إلى بريدك إذا كان مسجلًا.')));
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر إرسال رابط الاستعادة: $e')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر إرسال رابط الاستعادة. ${friendlyError(e)}')));
     }
   }
 
@@ -609,7 +643,7 @@ class _AccountPageState extends State<AccountPage> {
       setState(() { createMode = false; });
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تسجيل الخروج.')));
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر تسجيل الخروج: $e')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر تسجيل الخروج. ${friendlyError(e)}')));
     }
   }
 
@@ -664,7 +698,7 @@ class _AccountPageState extends State<AccountPage> {
         }
       }
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر إكمال العملية: $e')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر إكمال العملية. ${friendlyError(e)}')));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -834,7 +868,7 @@ class _TrackPageState extends State<TrackPage> {
                                 Text('المدينة: ${r['city'] ?? '—'}'),
                                 Text('العنوان: ${r['address'] ?? '—'}'),
                                 if (r['scheduled_at'] != null)
-                                  Text('موعد الاستلام: ${r['scheduled_at']}'),
+                                  Text('موعد الاستلام: ${formatArabicDateTime(context, r['scheduled_at'])}'),
                                 const SizedBox(height: 10),
                                 LinearProgressIndicator(
                                   value: status == 'cancelled' ? 0 : ({
