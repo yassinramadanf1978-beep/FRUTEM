@@ -801,7 +801,7 @@ class _TrackPageState extends State<TrackPage> {
       setState(() { requests = rows; loading = false; });
     } catch (e) {
       if (!mounted) return;
-      setState(() { error = e.toString(); loading = false; });
+      setState(() { error = friendlyError(e); loading = false; });
     }
   }
 
