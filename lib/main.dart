@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'core/supabase_config.dart';
 
-void main() => runApp(const FrutemApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await FrutemBackend.initialize();
+  runApp(const FrutemApp());
+}
 
 const forest = Color(0xFF073D29);
 const deepForest = Color(0xFF062D20);
