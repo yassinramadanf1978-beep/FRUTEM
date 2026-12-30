@@ -606,22 +606,148 @@ class _AccountPageState extends State<AccountPage> {
   );
 }
 
-class TrackPage extends StatelessWidget {
+class TrackPage extends StatefulWidget {
   const TrackPage({super.key});
   @override
-  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(18), children: [
-    const Text('متابعة طلبك', style: TextStyle(fontSize: 22, color: ink, fontWeight: FontWeight.bold)),
-    const SizedBox(height: 12),
-    Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
-      child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('لم تسجل الدخول بعد', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: forest)),
-        SizedBox(height: 8),
-        Text('بعد تفعيل الحسابات وقاعدة البيانات ستتمكن من متابعة حالة طلب الاستلام من هنا.', style: TextStyle(height: 1.6, color: Colors.black54)),
-      ]),
-    ),
-  ]);
+  State<TrackPage> createState() => _TrackPageState();
+}
+
+class _TrackPageState extends State<TrackPage> {
+  bool loading = false;
+  String? error;
+  List<Map<String, dynamic>> requests = [];
+
+  @override
+  void initState() {
+    super.initState();
+    if (FrutemBackend.isConfigured && FrutemBackend.client.auth.currentUser != null) {
+      loadRequests();
+    }
+  }
+
+  Future<void> loadRequests() async {
+    if (!FrutemBackend.isConfigured || FrutemBackend.client.auth.currentUser == null) return;
+    setState(() { loading = true; error = null; });
+    try {
+      final rows = await CollectionRequestRepository().getMyRequests();
+      if (!mounted) return;
+      setState(() { requests = rows; loading = false; });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() { error = e.toString(); loading = false; });
+    }
+  }
+
+  String label(String status) => {
+    'new': 'تم استلام الطلب',
+    'approved': 'تمت الموافقة على الطلب',
+    'scheduled': 'تم تحديد موعد الاستلام',
+    'truck_dispatched': 'الشاحنة في الطريق',
+    'collected': 'تم استلام نواة التمر',
+    'cancelled': 'تم إلغاء الطلب',
+  }[status] ?? 'قيد التحديث';
+
+  IconData icon(String status) => {
+    'new': Icons.receipt_long_outlined,
+    'approved': Icons.check_circle_outline,
+    'scheduled': Icons.event_available_outlined,
+    'truck_dispatched': Icons.local_shipping_outlined,
+    'collected': Icons.task_alt_rounded,
+    'cancelled': Icons.cancel_outlined,
+  }[status] ?? Icons.info_outline;
+
+  @override
+  Widget build(BuildContext context) {
+    final configured = FrutemBackend.isConfigured;
+    final signedIn = configured && FrutemBackend.client.auth.currentUser != null;
+    return Scaffold(
+      body: !configured
+        ? const Center(child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Text('متابعة الطلبات ستصبح متاحة بعد تفعيل قاعدة بيانات FRUTEM.', textAlign: TextAlign.center),
+          ))
+        : !signedIn
+          ? Center(child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.person_outline_rounded, size: 54, color: forest),
+                const SizedBox(height: 12),
+                const Text('سجّل الدخول لعرض طلبات الاستلام الخاصة بك.', textAlign: TextAlign.center, style: TextStyle(fontSize: 17)),
+                const SizedBox(height: 14),
+                FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: forest),
+                  onPressed: () async {
+                    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountPage()));
+                    if (mounted) loadRequests();
+                  },
+                  child: const Text('تسجيل الدخول'),
+                ),
+              ]),
+            ))
+          : loading
+            ? const Center(child: CircularProgressIndicator())
+            : error != null
+              ? Center(child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    const Text('تعذر تحميل طلباتك.'),
+                    const SizedBox(height: 8),
+                    Text(error!, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                    TextButton(onPressed: loadRequests, child: const Text('إعادة المحاولة')),
+                  ]),
+                ))
+              : RefreshIndicator(
+                  onRefresh: loadRequests,
+                  child: requests.isEmpty
+                    ? ListView(children: const [
+                        SizedBox(height: 100),
+                        Icon(Icons.inbox_outlined, size: 56, color: forest),
+                        SizedBox(height: 12),
+                        Center(child: Text('لا توجد طلبات مسجلة في حسابك حتى الآن.')),
+                      ])
+                    : ListView(padding: const EdgeInsets.all(18), children: [
+                        const Text('طلبات الاستلام الخاصة بك', style: TextStyle(fontSize: 22, color: ink, fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 12),
+                        ...requests.map((r) {
+                          final status = (r['status'] ?? 'new').toString();
+                          return Card(
+                            color: Colors.white,
+                            margin: const EdgeInsets.only(bottom: 12),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                            child: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Row(children: [
+                                  Icon(icon(status), color: forest, size: 25),
+                                  const SizedBox(width: 9),
+                                  Expanded(child: Text(label(status), style: const TextStyle(color: forest, fontWeight: FontWeight.bold, fontSize: 16))),
+                                ]),
+                                const SizedBox(height: 12),
+                                Text('رقم الطلب: ${r['id']}'),
+                                Text('الكمية: ${r['quantity_kg'] ?? 0} كجم'),
+                                Text('المدينة: ${r['city'] ?? '—'}'),
+                                Text('العنوان: ${r['address'] ?? '—'}'),
+                                if (r['scheduled_at'] != null)
+                                  Text('موعد الاستلام: ${r['scheduled_at']}'),
+                                const SizedBox(height: 10),
+                                LinearProgressIndicator(
+                                  value: status == 'cancelled' ? 0 : ({
+                                    'new': .15, 'approved': .35, 'scheduled': .55,
+                                    'truck_dispatched': .8, 'collected': 1.0,
+                                  }[status] ?? .15),
+                                  backgroundColor: const Color(0xFFE7E7E7),
+                                  color: forest,
+                                  minHeight: 6,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                              ]),
+                            ),
+                          );
+                        }),
+                      ]),
+                ),
+    );
+  }
 }
 
 class AboutPage extends StatelessWidget {
