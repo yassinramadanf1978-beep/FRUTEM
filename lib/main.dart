@@ -1,0 +1,313 @@
+import 'package:flutter/material.dart';
+
+void main() => runApp(const FrutemApp());
+
+const forest = Color(0xFF073D29);
+const deepForest = Color(0xFF062D20);
+const gold = Color(0xFFD8BE69);
+const cream = Color(0xFFF7F3E9);
+const ink = Color(0xFF18352A);
+
+class FrutemApp extends StatelessWidget {
+  const FrutemApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'FRUTEM',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        useMaterial3: true,
+        fontFamily: 'Arial',
+        scaffoldBackgroundColor: cream,
+        colorScheme: ColorScheme.fromSeed(seedColor: forest),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: forest,
+          foregroundColor: Colors.white,
+          centerTitle: true,
+        ),
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: Colors.white,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: BorderSide.none,
+          ),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+        ),
+      ),
+      home: const Directionality(
+        textDirection: TextDirection.rtl,
+        child: HomePage(),
+      ),
+    );
+  }
+}
+
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  int selected = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final pages = [
+      const HomeContent(),
+      const RequestFormPage(),
+      const TrackPage(),
+      const AboutPage(),
+    ];
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('FRUTEM', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1.2)),
+        leading: IconButton(
+          icon: const Icon(Icons.menu_rounded),
+          onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('سيتم إضافة القائمة في التحديث القادم')),
+          ),
+        ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.notifications_none_rounded),
+            onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('لا توجد إشعارات جديدة')),
+            ),
+          ),
+        ],
+      ),
+      body: SafeArea(child: pages[selected]),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: selected,
+        onDestinationSelected: (value) => setState(() => selected = value),
+        backgroundColor: Colors.white,
+        indicatorColor: const Color(0xFFE6EEDC),
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'الرئيسية'),
+          NavigationDestination(icon: Icon(Icons.add_box_outlined), label: 'طلب استلام'),
+          NavigationDestination(icon: Icon(Icons.track_changes_outlined), label: 'متابعة'),
+          NavigationDestination(icon: Icon(Icons.info_outline), label: 'عن المبادرة'),
+        ],
+      ),
+    );
+  }
+}
+
+class HomeContent extends StatelessWidget {
+  const HomeContent({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(18),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(26),
+            gradient: const LinearGradient(colors: [forest, deepForest], begin: Alignment.topRight, end: Alignment.bottomLeft),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: const [
+              Text('FRUTEM', style: TextStyle(color: gold, fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: 2)),
+              SizedBox(height: 16),
+              Text('نحوّل نواة التمر إلى فرصة جديدة', style: TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.bold, height: 1.5)),
+              SizedBox(height: 8),
+              Text('ساهم معنا في جمع نوى التمر وإعادة الاستفادة منها.', style: TextStyle(color: Colors.white70, fontSize: 14, height: 1.7)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        _ActionCard(
+          title: 'اطلب شاحنة لجمع نواة التمر',
+          subtitle: 'سجّل الكمية وموقع الاستلام وسنتواصل معك',
+          icon: Icons.local_shipping_outlined,
+          primary: true,
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RequestFormPage())),
+        ),
+        const SizedBox(height: 12),
+        _ActionCard(
+          title: 'سجّل كمية نواة التمر',
+          subtitle: 'للأفراد ومصانع التمور',
+          icon: Icons.scale_outlined,
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RequestFormPage())),
+        ),
+        const SizedBox(height: 12),
+        _ActionCard(
+          title: 'تابع طلب الاستلام',
+          subtitle: 'اعرف آخر تحديث لحالة طلبك',
+          icon: Icons.manage_search_rounded,
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TrackPage())),
+        ),
+        const SizedBox(height: 22),
+        const Text('كيف تعمل المبادرة؟', style: TextStyle(color: ink, fontSize: 19, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 12),
+        const Row(
+          children: [
+            Expanded(child: _StepCard(number: '١', title: 'سجّل الكمية', icon: Icons.edit_note_rounded)),
+            SizedBox(width: 8),
+            Expanded(child: _StepCard(number: '٢', title: 'ننسّق الاستلام', icon: Icons.event_available_outlined)),
+            SizedBox(width: 8),
+            Expanded(child: _StepCard(number: '٣', title: 'تصل الشاحنة', icon: Icons.local_shipping_outlined)),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _ActionCard extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final bool primary;
+  final VoidCallback onTap;
+  const _ActionCard({required this.title, required this.subtitle, required this.icon, required this.onTap, this.primary = false});
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      elevation: 0,
+      color: primary ? forest : const Color(0xFFECE0C2),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(17),
+          child: Row(
+            children: [
+              Icon(icon, size: 30, color: primary ? gold : forest),
+              const SizedBox(width: 14),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: primary ? Colors.white : ink)),
+                const SizedBox(height: 5),
+                Text(subtitle, style: TextStyle(fontSize: 12, color: primary ? Colors.white70 : ink.withOpacity(.75))),
+              ])),
+              Icon(Icons.arrow_back_ios_new_rounded, size: 17, color: primary ? Colors.white : forest),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StepCard extends StatelessWidget {
+  final String number, title;
+  final IconData icon;
+  const _StepCard({required this.number, required this.title, required this.icon});
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
+    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+    child: Column(children: [
+      Icon(icon, color: forest, size: 25),
+      const SizedBox(height: 7),
+      Text(number, style: const TextStyle(color: gold, fontSize: 17, fontWeight: FontWeight.bold)),
+      Text(title, textAlign: TextAlign.center, style: const TextStyle(color: ink, fontSize: 11, fontWeight: FontWeight.w600)),
+    ]),
+  );
+}
+
+class RequestFormPage extends StatefulWidget {
+  const RequestFormPage({super.key});
+  @override
+  State<RequestFormPage> createState() => _RequestFormPageState();
+}
+
+class _RequestFormPageState extends State<RequestFormPage> {
+  final formKey = GlobalKey<FormState>();
+  final name = TextEditingController();
+  final phone = TextEditingController();
+  final city = TextEditingController();
+  final address = TextEditingController();
+  final quantity = TextEditingController();
+  String type = 'فرد';
+  @override
+  void dispose() {
+    name.dispose(); phone.dispose(); city.dispose(); address.dispose(); quantity.dispose();
+    super.dispose();
+  }
+  @override
+  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(18), children: [
+    const Text('طلب استلام نواة التمر', style: TextStyle(fontSize: 22, color: ink, fontWeight: FontWeight.bold)),
+    const SizedBox(height: 8),
+    const Text('أدخل بياناتك والكمية المتوفرة وسنتواصل معك لتنسيق الاستلام.', style: TextStyle(color: Colors.black54, height: 1.6)),
+    const SizedBox(height: 18),
+    Form(key: formKey, child: Column(children: [
+      DropdownButtonFormField<String>(
+        value: type,
+        decoration: const InputDecoration(labelText: 'نوع مقدم الطلب'),
+        items: const [DropdownMenuItem(value: 'فرد', child: Text('فرد')), DropdownMenuItem(value: 'مصنع تمور', child: Text('مصنع تمور'))],
+        onChanged: (v) => setState(() => type = v ?? 'فرد'),
+      ),
+      const SizedBox(height: 12),
+      _field(name, 'الاسم / اسم المصنع', Icons.person_outline),
+      _field(phone, 'رقم الجوال', Icons.phone_outlined, keyboard: TextInputType.phone),
+      _field(city, 'المدينة', Icons.location_city_outlined),
+      _field(address, 'الحي والعنوان', Icons.location_on_outlined),
+      _field(quantity, 'الكمية المتوفرة بالكيلو', Icons.scale_outlined, keyboard: TextInputType.number),
+      const SizedBox(height: 8),
+      SizedBox(width: double.infinity, child: FilledButton.icon(
+        style: FilledButton.styleFrom(backgroundColor: forest, padding: const EdgeInsets.symmetric(vertical: 17)),
+        onPressed: () {
+          if (formKey.currentState!.validate()) {
+            showDialog(context: context, builder: (_) => AlertDialog(
+              title: const Text('تم تجهيز الطلب'),
+              content: const Text('هذه نسخة أولية للواجهة. سيتم تفعيل إرسال الطلبات وحفظها بعد ربط قاعدة البيانات.'),
+              actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('حسنًا'))],
+            ));
+          }
+        },
+        icon: const Icon(Icons.send_rounded),
+        label: const Text('إرسال طلب الاستلام', style: TextStyle(fontWeight: FontWeight.bold)),
+      )),
+    ])),
+  ]);
+  Widget _field(TextEditingController c, String label, IconData icon, {TextInputType keyboard = TextInputType.text}) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: TextFormField(controller: c, keyboardType: keyboard, decoration: InputDecoration(labelText: label, prefixIcon: Icon(icon, color: forest)), validator: (v) => (v == null || v.trim().isEmpty) ? 'هذا الحقل مطلوب' : null),
+  );
+}
+
+class TrackPage extends StatelessWidget {
+  const TrackPage({super.key});
+  @override
+  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(18), children: [
+    const Text('متابعة طلبك', style: TextStyle(fontSize: 22, color: ink, fontWeight: FontWeight.bold)),
+    const SizedBox(height: 12),
+    Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+      child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('لم تسجل الدخول بعد', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: forest)),
+        SizedBox(height: 8),
+        Text('بعد تفعيل الحسابات وقاعدة البيانات ستتمكن من متابعة حالة طلب الاستلام من هنا.', style: TextStyle(height: 1.6, color: Colors.black54)),
+      ]),
+    ),
+  ]);
+}
+
+class AboutPage extends StatelessWidget {
+  const AboutPage({super.key});
+  @override
+  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(18), children: [
+    Container(
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(color: forest, borderRadius: BorderRadius.circular(22)),
+      child: const Text('FRUTEM', textAlign: TextAlign.center, style: TextStyle(color: gold, fontSize: 30, fontWeight: FontWeight.w900, letterSpacing: 2)),
+    ),
+    const SizedBox(height: 20),
+    const Text('عن المبادرة', style: TextStyle(color: ink, fontSize: 22, fontWeight: FontWeight.bold)),
+    const SizedBox(height: 8),
+    const Text('مبادرة تهدف إلى جمع نواة التمر من الأفراد ومصانع التمور، وتنظيم استلامها لإعادة الاستفادة منها ضمن مشروعك.', style: TextStyle(height: 1.8, fontSize: 15)),
+    const SizedBox(height: 16),
+    const Text('كل نواة لها قيمة.', style: TextStyle(color: forest, fontWeight: FontWeight.bold, fontSize: 18)),
+  ]);
+}
